@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes">
+<title>DeskHub</title>
+<style>
+  :root { --bg:#0b0d10; --card:#161a20; --card2:#1e232b; --txt:#e8ecf1; --dim:#8b95a3;
+          --acc:#5aa9ff; --warn:#ffb547; --bad:#ff5a5a; --ok:#4cd98a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt);
+              font-family:system-ui,-apple-system,Roboto,sans-serif; }
+  body { display:flex; flex-direction:column; padding:14px; gap:12px; transition:filter .4s; }
+  body.dim { filter:brightness(.25); }
+  header { display:flex; justify-content:space-between; align-items:center; }
+  #clock { font-size:clamp(48px,14vw,110px); font-weight:300; letter-spacing:-2px; line-height:1; }
+  #date { color:var(--dim); font-size:16px; margin-top:4px; }
+  #status { font-size:13px; color:var(--dim); text-align:right; }
+  #status .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--bad); margin-right:6px; }
+  #status.on .dot { background:var(--ok); }
+  #banner { display:none; background:var(--warn); color:#000; border-radius:14px; padding:14px 16px;
+            font-weight:600; font-size:18px; justify-content:space-between; align-items:center; }
+  #banner.show { display:flex; }
+  #banner button { background:#000; color:var(--warn); }
+  #timers { display:flex; flex-direction:column; gap:8px; }
+  .timer { background:var(--card); border-radius:14px; padding:12px 16px; display:flex;
+           align-items:center; justify-content:space-between; }
+  .timer .t { font-size:40px; font-variant-numeric:tabular-nums; font-weight:300; }
+  .timer .l { color:var(--dim); font-size:13px; }
+  .timer.ring { background:var(--bad); animation:pulse 1s infinite; }
+  .timer.ring .l { color:#fff; }
+  @keyframes pulse { 50% { opacity:.6; } }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .section { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:1px; margin:4px 2px -4px; }
+  button { border:0; border-radius:14px; background:var(--card2); color:var(--txt); font-size:15px;
+           padding:16px 6px; font-weight:600; cursor:pointer; transition:transform .08s, background .2s; }
+  button:active { transform:scale(.95); }
+  button .i { display:block; font-size:24px; margin-bottom:4px; }
+  button.armed { background:var(--bad) !important; }
+  button.big { grid-column:span 2; background:#2a2140; }
+  #mic { position:fixed; right:18px; bottom:18px; width:78px; height:78px; border-radius:50%;
+         background:var(--acc); font-size:32px; padding:0; box-shadow:0 6px 24px #0008; }
+  #mic.listening { background:var(--bad); animation:pulse 1s infinite; }
+  #heard { position:fixed; left:18px; right:110px; bottom:30px; color:var(--dim); font-size:16px;
+           min-height:22px; }
+  #heard b { color:var(--txt); }
+  .spacer { height:90px; }
+</style>
+</head>
+<body>
+<header>
+  <div id="clockbox">
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+  </div>
+  <div id="status"><span class="dot"></span><span id="statusTxt">connecting…</span><br>
+    <span id="fshint" style="font-size:11px">tap clock: full screen · hold: dim</span></div>
+</header>
+
+<div id="banner"><span id="bannerTxt"></span><button onclick="api('cancel')">Cancel</button></div>
+<div id="timers"></div>
+
+<div class="section">Timers</div>
+<div class="grid">
+  <button onclick="addTimer(60)">1 min</button>
+  <button onclick="addTimer(300)">5 min</button>
+  <button onclick="addTimer(600)">10 min</button>
+  <button onclick="addTimer(1500)">25 min</button>
+</div>
+
+<div class="section">Media</div>
+<div class="grid">
+  <button onclick="api('prev')"><span class="i">⏮</span>Prev</button>
+  <button onclick="api('play_pause')"><span class="i">⏯</span>Play</button>
+  <button onclick="api('next')"><span class="i">⏭</span>Next</button>
+  <button onclick="api('mute')"><span class="i">🔇</span>Mute</button>
+  <button onclick="api('vol_down',{times:2})"><span class="i">🔉</span>Vol −</button>
+  <button onclick="api('vol_up',{times:2})"><span class="i">🔊</span>Vol +</button>
+  <button onclick="api('lock')"><span class="i">🔒</span>Lock</button>
+  <button data-confirm onclick="api('sleep')"><span class="i">💤</span>Sleep</button>
+</div>
+
+<div class="section">Power</div>
+<div class="grid">
+  <button class="big" data-confirm onclick="goodnight()"><span class="i">🌙</span>Goodnight</button>
+  <button data-confirm onclick="api('restart',{delay:10})"><span class="i">🔄</span>Restart</button>
+  <button data-confirm onclick="api('shutdown',{delay:10})"><span class="i">⏻</span>Shut down</button>
+</div>
+<div class="spacer"></div>
+
+<div id="heard"></div>
+<button id="mic" title="Voice">🎙</button>
+
+<script>
+// ---------- server link ----------
+const KEY = new URLSearchParams(location.search).get('key') || '';
+const GOODNIGHT_DELAY = 60; // seconds before PC shuts down after "goodnight"
+
+async function api(action, args = {}) {
+  try {
+    const r = await fetch('/api/' + action, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Key': KEY},
+      body: JSON.stringify(args)
+    });
+    pollState();
+    return r.ok;
+  } catch (e) { setOnline(false); say('PC not reachable'); return false; }
+}
+
+function setOnline(on) {
+  document.getElementById('status').classList.toggle('on', on);
+  document.getElementById('statusTxt').textContent = on ? 'PC connected' : 'PC offline';
+}
+
+let shutdownLeft = null, shutdownKind = null;
+async function pollState() {
+  try {
+    const r = await fetch('/api/state', {headers: {'X-Key': KEY}});
+    const s = await r.json();
+    setOnline(true);
+    shutdownLeft = s.shutdown_in; shutdownKind = s.shutdown_kind;
+  } catch (e) { setOnline(false); shutdownLeft = null; }
+  renderBanner();
+}
+setInterval(pollState, 3000); pollState();
+
+function renderBanner() {
+  const b = document.getElementById('banner');
+  if (shutdownLeft != null && shutdownLeft >= 0) {
+    b.classList.add('show');
+    document.getElementById('bannerTxt').textContent =
+      (shutdownKind === 'restart' ? 'Restarting' : 'Shutting down') + ' in ' + shutdownLeft + 's';
+  } else b.classList.remove('show');
+}
+setInterval(() => { if (shutdownLeft > 0) { shutdownLeft--; renderBanner(); } }, 1000);
+
+function goodnight() {
+  api('shutdown', {delay: GOODNIGHT_DELAY});
+  say('Goodnight. PC shuts down in ' + GOODNIGHT_DELAY + ' seconds.');
+  document.body.classList.add('dim');
+}
+
+// "tap twice to confirm" for risky buttons (no popups)
+document.querySelectorAll('[data-confirm]').forEach(btn => {
+  const real = btn.onclick; btn.onclick = null;
+  btn.addEventListener('click', e => {
+    if (btn.classList.contains('armed')) { btn.classList.remove('armed'); real.call(btn, e); return; }
+    btn.classList.add('armed');
+    setTimeout(() => btn.classList.remove('armed'), 3000);
+  });
+});
+
+// ---------- clock, screen ----------
+function tick() {
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  document.getElementById('date').textContent =
+    d.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'});
+}
+setInterval(tick, 1000); tick();
+
+const cb = document.getElementById('clockbox');
+let holdT;
+cb.addEventListener('click', () => {
+  if (document.body.classList.contains('dim')) { document.body.classList.remove('dim'); return; }
+  document.documentElement.requestFullscreen?.().catch(() => {});
+});
+cb.addEventListener('pointerdown', () => holdT = setTimeout(() => document.body.classList.toggle('dim'), 600));
+cb.addEventListener('pointerup', () => clearTimeout(holdT));
+
+let wakeLock;
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+keepAwake();
+
+// ---------- timers (run on the phone) ----------
+let timers = [], audioCtx, alarmLoop;
+const NATIVE_V = window.DeskHubNative;
+function unlockAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); }
+document.addEventListener('pointerdown', unlockAudio, {once: false});
+
+function fmt(s) {
+  s = Math.max(0, Math.ceil(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+function label(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return [h && h + 'h', m && m + 'm', s && s + 's'].filter(Boolean).join(' ') + ' timer';
+}
+function addTimer(sec) {
+  unlockAudio();
+  timers.push({id: Date.now() + Math.random(), end: Date.now() + sec * 1000, label: label(sec), ringing: false});
+  renderTimers();
+}
+function removeTimer(id) { timers = timers.filter(t => t.id !== id); renderTimers(); }
+function renderTimers() {
+  const box = document.getElementById('timers');
+  box.innerHTML = '';
+  timers.forEach(t => {
+    const el = document.createElement('div');
+    el.className = 'timer' + (t.ringing ? ' ring' : '');
+    el.innerHTML = `<div><div class="t">${t.ringing ? "Time's up" : fmt((t.end - Date.now()) / 1000)}</div>
+      <div class="l">${t.label}</div></div><button>${t.ringing ? 'Stop' : '✕'}</button>`;
+    el.querySelector('button').onclick = () => removeTimer(t.id);
+    box.appendChild(el);
+  });
+  const anyRinging = timers.some(t => t.ringing);
+  if (anyRinging && !alarmLoop) alarmLoop = setInterval(beep, 1200), beep();
+  if (!anyRinging && alarmLoop) clearInterval(alarmLoop), alarmLoop = null;
+}
+setInterval(() => {
+  let changed = false;
+  timers.forEach(t => { if (!t.ringing && Date.now() >= t.end) { t.ringing = true; changed = true; } });
+  if (timers.length) renderTimers();
+}, 250);
+function beep() {
+  if (NATIVE_V) NATIVE_V.vibrate(600); else navigator.vibrate?.([300, 150, 300]);
+  if (!audioCtx) return;
+  [0, 0.25, 0.5].forEach(off => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+    const t0 = audioCtx.currentTime + off;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+    o.start(t0); o.stop(t0 + 0.22);
+  });
+}
+
+// ---------- voice ----------
+const NUMS = {a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
+  eleven:11, twelve:12, fifteen:15, twenty:20, thirty:30, forty:40, 'forty-five':45, fifty:50, sixty:60, half:0.5};
+
+function parseDuration(t) {
+  let total = 0;
+  const TENS = {twenty:20, thirty:30, forty:40, fifty:50}, ONES = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9};
+  t = t.replace(/\b(twenty|thirty|forty|fifty)[\s-](one|two|three|four|five|six|seven|eight|nine)\b/g, (_, a, b) => TENS[a] + ONES[b]);
+  const re = /(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty-five|forty|fifty|sixty|half)\s*(?:an?\s+)?(hours?|hrs?|h\b|minutes?|mins?|m\b|seconds?|secs?|s\b)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const n = isNaN(m[1]) ? NUMS[m[1]] : parseFloat(m[1]);
+    const u = m[2][0];
+    total += n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1);
+  }
+  if (/and a half/.test(t) && /hour/.test(t)) total += 1800;
+  else if (/and a half/.test(t) && /minute/.test(t)) total += 30;
+  return Math.round(total);
+}
+
+function handleCommand(raw) {
+  const t = raw.toLowerCase().replace(/^(hey\s+)?jarvis[,\s]*/, '').trim();
+  const has = (...w) => w.some(x => t.includes(x));
+
+  if (has('cancel', 'abort', 'stop') && has('shut', 'restart', 'turn off', 'reboot'))
+    return api('cancel'), 'Shutdown cancelled';
+  if (has('stop', 'cancel', 'clear') && has('timer', 'alarm')) {
+    timers = []; renderTimers(); return 'Timers cleared';
+  }
+  if (has('timer') || /^(\d+|a|an|one|two|three|five|ten|fifteen|twenty|thirty)\s+(min|sec|hour)/.test(t)) {
+    const s = parseDuration(t);
+    if (s > 0) { addTimer(s); return 'Timer set: ' + label(s).replace(' timer', ''); }
+    return "Didn't catch how long";
+  }
+  if (has('good night', 'goodnight', "i'm going to bed", 'going to sleep')) { goodnight(); return null; }
+  if (has('shut down', 'shutdown', 'turn off the pc', 'turn off my pc', 'turn off the computer', 'turn off my computer', 'power off'))
+    return api('shutdown', {delay: 30}), 'Shutting down in 30 seconds';
+  if (has('restart', 'reboot')) return api('restart', {delay: 30}), 'Restarting in 30 seconds';
+  if (has('lock')) return api('lock'), 'Locked';
+  if (has('sleep')) return api('sleep'), 'Sleeping';
+  if (has('unmute', 'mute')) return api('mute'), 'Toggled mute';
+  if (has('volume up', 'louder', 'turn it up')) return api('vol_up', {times: 5}), 'Volume up';
+  if (has('volume down', 'quieter', 'turn it down')) return api('vol_down', {times: 5}), 'Volume down';
+  if (has('next', 'skip')) return api('next'), 'Next track';
+  if (has('previous', 'go back', 'last song')) return api('prev'), 'Previous track';
+  if (has('pause', 'play', 'resume')) return api('play_pause'), 'Play/pause';
+  return "Didn't understand that";
+}
+
+function say(msg) { document.getElementById('heard').innerHTML = msg; }
+
+const NATIVE = window.DeskHubNative;
+const mic = document.getElementById('mic');
+const VOICE_ERRORS = {
+  'not-allowed': 'Mic blocked: allow microphone access for DeskHub',
+  'no-speech': "Didn't hear anything",
+  'network': 'Voice needs internet on the phone (Wi-Fi)',
+  'no-recognizer': 'No speech service: install/update the Google app on the phone'
+};
+function heard(text) {
+  mic.classList.remove('listening');
+  const reply = handleCommand(text);
+  say('“' + text + '”' + (reply ? ' → <b>' + reply + '</b>' : ''));
+}
+function voiceError(code) {
+  mic.classList.remove('listening');
+  say(VOICE_ERRORS[code] || ('Voice error: ' + code));
+}
+
+if (NATIVE) {
+  // Inside the DeskHub Android app: use the phone's own speech recognizer.
+  window.onNativeSpeech = heard;
+  window.onNativeSpeechError = voiceError;
+  window.onNativeSpeechState = st => {
+    if (st === 'listening') { mic.classList.add('listening'); say('Listening…'); }
+    else { mic.classList.remove('listening'); say('…'); }
+  };
+  mic.onclick = () => { unlockAudio(); NATIVE.listen(); };
+  document.getElementById('fshint').style.display = 'none';
+} else {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { mic.style.opacity = .3; mic.onclick = () => say('Voice not supported here — use the DeskHub app or Chrome'); }
+  else {
+    const rec = new SR();
+    rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    rec.onstart = () => { mic.classList.add('listening'); say('Listening…'); };
+    rec.onend = () => mic.classList.remove('listening');
+    rec.onerror = e => voiceError(e.error);
+    rec.onresult = e => heard(e.results[0][0].transcript);
+    mic.onclick = () => { unlockAudio(); try { rec.start(); } catch (e) { rec.stop(); } };
+  }
+}
+</script>
+</body>
+</html>

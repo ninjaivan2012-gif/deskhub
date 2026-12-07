@@ -1,0 +1,82 @@
+name: Build & release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk DeskHub.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: DeskHub.apk
+
+  windows-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check installer script parses
+        shell: powershell
+        run: |
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\pc\install.ps1", [ref]$null, [ref]$errs) | Out-Null
+          if ($errs.Count) { $errs | Format-List; exit 1 }
+          Write-Host "install.ps1 OK"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Smoke-test server on Windows (no power actions)
+        shell: powershell
+        run: |
+          $p = Start-Process python -ArgumentList "pc\deck_server.py" -PassThru
+          Start-Sleep 3
+          $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/
+          if ($page.StatusCode -ne 200) { exit 1 }
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/api/state | Select-Object -Expand Content
+          Stop-Process -Id $p.Id -Force
+          Write-Host "server OK"
+
+  release:
+    needs: [android, windows-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Prepare files
+        run: |
+          cp pc/deck_server.py pc/index.html pc/install.ps1 pc/DeskHub-Setup.bat .
+          sed -i 's/\r*$/\r/' DeskHub-Setup.bat install.ps1
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: DeskHub v1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            **PC (Windows):** download `DeskHub-Setup.bat` and double-click it. It installs everything and puts the app on your phone over USB.
+            **Phone only:** `DeskHub.apk` (the PC installer already installs this for you).
+          files: |
+            DeskHub-Setup.bat
+            install.ps1
+            deck_server.py
+            index.html
+            DeskHub.apk
