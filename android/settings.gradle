@@ -5,4 +5,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "DeskHub"
-include ':app'
+include ':app', ':sunrise'

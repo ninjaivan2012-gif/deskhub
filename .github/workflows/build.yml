@@ -2,7 +2,7 @@ name: Build & release
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -23,11 +23,15 @@ jobs:
       - name: Build APK
         working-directory: android
         run: gradle assembleDebug --no-daemon --stacktrace
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk DeskHub.apk
+      - run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk DeskHub.apk
+          cp android/sunrise/build/outputs/apk/debug/sunrise-debug.apk DeskHub-Sunrise.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: DeskHub.apk
+          path: |
+            DeskHub.apk
+            DeskHub-Sunrise.apk
 
   windows-check:
     runs-on: windows-latest
@@ -56,6 +60,7 @@ jobs:
 
   release:
     needs: [android, windows-check]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,10 +78,12 @@ jobs:
           make_latest: true
           body: |
             **PC (Windows):** download `DeskHub-Setup.bat` and double-click it. It installs everything and puts the app on your phone over USB.
-            **Phone only:** `DeskHub.apk` (the PC installer already installs this for you).
+            **Desk phone:** `DeskHub.apk` (the PC installer already installs this for you).
+            **Main phone:** `DeskHub-Sunrise.apk` - sunrise alarm for your light strip. Open this page on your main phone and tap it to install.
           files: |
             DeskHub-Setup.bat
             install.ps1
             deck_server.py
             index.html
             DeskHub.apk
+            DeskHub-Sunrise.apk
