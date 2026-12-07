@@ -3,443 +3,514 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#07080c">
+<meta name="theme-color" content="#050506">
 <meta name="mobile-web-app-capable" content="yes">
 <title>DeskHub</title>
 <style>
+  @property --a { syntax: '<color>'; inherits: true; initial-value: #e5484d; }
   :root {
-    --bg: #07080c;
-    --glass: rgba(255,255,255,.055);
-    --glass-hi: rgba(255,255,255,.10);
-    --stroke: rgba(255,255,255,.09);
-    --txt: #f2f4f8;
-    --dim: rgba(235,240,250,.52);
-    --faint: rgba(235,240,250,.28);
-    --acc: #7aa8ff;
-    --acc2: #b48cff;
-    --ok: #46d39a;
-    --warn: #ffb15c;
-    --bad: #ff5d6c;
-    --r: 22px;
-    --gap: clamp(8px, 2.4vh, 18px);
-    --ease: cubic-bezier(.2,.8,.2,1);
+    --a: #e5484d;
+    --surface: rgba(20,20,23,.62);
+    --line: rgba(255,255,255,.065);
+    --txt: #fff;
+    --t2: rgba(255,255,255,.62);
+    --t3: rgba(255,255,255,.38);
+    --ok: #3ccf8e;
+    --bad: #ff5a5f;
+    --r: 20px;
+    --pad: clamp(10px, 3.2vh, 20px);
+    --gap: clamp(8px, 2.6vh, 14px);
+    --spring: cubic-bezier(.32, 1.25, .5, 1);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    transition: --a 1.2s;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--txt);
-    font-family: "Inter", "SF Pro Display", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
-  .ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-  .ic.fill { fill: currentColor; stroke: none; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: #050506; color: var(--txt);
+    font-family: "Segoe UI Variable Text", "Google Sans", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; border: 0; background: none; padding: 0; }
+  button { cursor: pointer; }
+  svg.i { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  svg.f { width: 1em; height: 1em; flex: none; fill: currentColor; }
 
-  /* ---------- ambient background ---------- */
-  .bg { position: fixed; inset: -20%; z-index: 0; pointer-events: none; }
-  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
-  .b1 { width: 55vw; height: 55vw; left: 5%; top: 0; background: radial-gradient(circle, #3b5bdb 0%, transparent 70%); animation: drift1 38s ease-in-out infinite alternate; }
-  .b2 { width: 45vw; height: 45vw; right: 5%; top: 25%; background: radial-gradient(circle, #7c3aed 0%, transparent 70%); animation: drift2 44s ease-in-out infinite alternate; }
-  .b3 { width: 40vw; height: 40vw; left: 35%; bottom: 0; background: radial-gradient(circle, #0ea5a4 0%, transparent 70%); opacity: .35; animation: drift1 52s ease-in-out infinite alternate-reverse; }
-  @keyframes drift1 { to { transform: translate(8vw, 6vh) scale(1.1); } }
-  @keyframes drift2 { to { transform: translate(-10vw, -5vh) scale(.92); } }
-  .grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .5;
-    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 100%); }
+  /* ---------- backdrop: the album art, heavily frosted ---------- */
+  .frost { position: fixed; inset: -12%; z-index: 0; background-size: cover; background-position: center;
+    filter: blur(60px) saturate(1.25) brightness(.5); opacity: 0; transition: opacity 1.2s var(--ease); transform: scale(1.1); }
+  .frost.on { opacity: .75; }
+  .tint { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(120% 90% at 70% 10%, color-mix(in srgb, var(--a) 16%, transparent), transparent 60%),
+                radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(0,0,0,.6) 100%); }
 
   /* ---------- layout ---------- */
-  .app { position: fixed; inset: 0; z-index: 1; display: grid; gap: var(--gap);
-    grid-template-columns: 1.25fr 1fr 1fr; padding: var(--gap);
-    padding-left: max(var(--gap), env(safe-area-inset-left)); padding-right: max(var(--gap), env(safe-area-inset-right));
-    transition: filter .6s var(--ease), opacity .6s; }
-  body.dim .app { filter: brightness(.18) saturate(.6); }
-  body.dim .bg { opacity: .2; }
+  .app { position: fixed; inset: 0; z-index: 1; padding: var(--pad); display: grid; gap: var(--gap);
+    grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); grid-template-rows: minmax(0, 1fr) auto;
+    transition: filter .7s var(--ease); }
+  body.dim .app, body.dim .frost, body.dim .tint { filter: brightness(.16) saturate(.5); }
 
-  .glass { position: relative; background: var(--glass); border: 1px solid var(--stroke); border-radius: var(--r);
-    -webkit-backdrop-filter: blur(28px) saturate(150%); backdrop-filter: blur(28px) saturate(150%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 40px rgba(0,0,0,.35); }
-  .card { display: flex; flex-direction: column; padding: clamp(12px, 3.6vh, 24px); min-height: 0; }
-  .label { font-size: clamp(10px, 2.6vh, 13px); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
-  .row { display: flex; align-items: center; gap: clamp(6px, 2vh, 12px); }
-  .spread { justify-content: space-between; }
-  .grow { flex: 1; }
+  .panel { position: relative; background: var(--surface); border-radius: var(--r);
+    box-shadow: 0 0 0 1px var(--line), 0 20px 50px -20px rgba(0,0,0,.7);
+    -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4); }
+  .panel::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 35%); }
+  .lbl { font-size: clamp(9.5px, 2.6vh, 11.5px); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--t3); }
+  .tap { transition: transform .2s var(--spring), background .15s; }
+  .tap:active { transform: scale(.92); }
 
-  /* ---------- clock card ---------- */
-  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px;
-    background: rgba(255,255,255,.06); border: 1px solid var(--stroke); font-size: clamp(10px, 2.7vh, 13px); color: var(--dim); }
-  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 10px var(--bad); }
-  .chip.on .dot { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-  .iconbtn { width: clamp(30px, 8.5vh, 40px); height: clamp(30px, 8.5vh, 40px); border-radius: 50%; display: grid; place-items: center;
-    background: rgba(255,255,255,.06); border: 1px solid var(--stroke); font-size: clamp(14px, 4.2vh, 18px); color: var(--dim); }
-  #clock { font-size: clamp(56px, 25vh, 150px); font-weight: 200; letter-spacing: -.04em; line-height: .95;
-    font-variant-numeric: tabular-nums; margin-top: auto; }
-  #clock .ampm { font-size: .26em; font-weight: 400; letter-spacing: 0; color: var(--dim); margin-left: .2em; }
-  #date { font-size: clamp(12px, 4.2vh, 20px); color: var(--dim); margin: .4vh 0 auto; font-weight: 400; }
+  /* ---------- clock panel ---------- */
+  .clockp { display: flex; flex-direction: column; padding: var(--pad); min-height: 0; }
+  .toprow { display: flex; align-items: center; justify-content: space-between; }
+  .conn { display: inline-flex; align-items: center; gap: 7px; font-size: clamp(10px, 2.8vh, 12.5px); color: var(--t3); }
+  .conn i { width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
+  .conn.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .ghost { width: clamp(28px, 8vh, 36px); height: clamp(28px, 8vh, 36px); border-radius: 50%; display: grid; place-items: center;
+    color: var(--t2); font-size: clamp(14px, 4vh, 17px); flex: none; }
+  .ghost:active { background: rgba(255,255,255,.08); }
+  #clock { margin-top: auto; font-family: "Segoe UI Variable Display", "Google Sans", Roboto, sans-serif;
+    font-size: clamp(50px, min(23vh, 9.6vw), 140px); font-weight: 300; letter-spacing: -.035em; line-height: .92; font-variant-numeric: tabular-nums; }
+  #clock small { font-size: .22em; font-weight: 500; letter-spacing: .02em; color: var(--t3); margin-left: .25em; }
+  #date { color: var(--t2); font-size: clamp(12px, 3.9vh, 17px); margin: .9vh 0 auto; }
 
-  .timers { display: flex; flex-direction: column; gap: 6px; margin-bottom: clamp(6px, 2vh, 12px); }
-  .timer { display: flex; align-items: center; gap: 10px; padding: clamp(6px, 1.8vh, 10px) 12px; border-radius: 14px;
-    background: rgba(255,255,255,.05); border: 1px solid var(--stroke); position: relative; overflow: hidden; }
-  .timer .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width 1s linear; }
-  .timer .t { font-size: clamp(16px, 5.4vh, 26px); font-weight: 300; font-variant-numeric: tabular-nums; }
-  .timer .l { font-size: clamp(10px, 2.8vh, 12px); color: var(--faint); }
-  .timer button { margin-left: auto; color: var(--faint); font-size: 16px; padding: 4px; }
-  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .pill { height: clamp(30px, 9vh, 44px); border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid var(--stroke);
-    font-size: clamp(11px, 3.2vh, 14px); font-weight: 500; color: var(--txt); display: flex; align-items: center; justify-content: center; gap: 6px;
-    transition: transform .15s var(--ease), background .2s; }
-  .pill:active, .tile:active, .round:active, .iconbtn:active { transform: scale(.94); background: var(--glass-hi); }
+  .timers { display: flex; flex-direction: column; gap: 6px; margin: clamp(6px, 2vh, 12px) 0 clamp(6px, 1.6vh, 10px); }
+  .timer { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; height: clamp(34px, 10vh, 46px);
+    padding: 0 6px 0 12px; border-radius: 12px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--line); }
+  .timer .t { font-size: clamp(15px, 4.8vh, 21px); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .timer .l { color: var(--t3); font-size: clamp(10px, 2.8vh, 12px); flex: 1; }
+  .timer .fill { position: absolute; left: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--a) 80%, white); transition: width 1s linear; }
+  .chips { display: flex; gap: 6px; }
+  .chip { flex: 1; height: clamp(30px, 8.6vh, 40px); border-radius: 10px; background: rgba(255,255,255,.06);
+    font-size: clamp(11px, 3.2vh, 13.5px); font-weight: 600; color: var(--t2); display: grid; place-items: center; }
+  .chip:active { background: rgba(255,255,255,.12); }
 
-  /* ---------- media card ---------- */
-  .transport { flex: 1; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 4vh, 26px); }
-  .round { border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.06); border: 1px solid var(--stroke);
-    transition: transform .15s var(--ease), background .2s; }
-  .round.sm { width: clamp(44px, 14vh, 64px); height: clamp(44px, 14vh, 64px); font-size: clamp(18px, 5.6vh, 26px); }
-  .round.lg { width: clamp(64px, 21vh, 96px); height: clamp(64px, 21vh, 96px); font-size: clamp(24px, 8vh, 36px); color: #0b0d14;
-    background: linear-gradient(145deg, #ffffff, #cfd8ea); border: 0; box-shadow: 0 8px 30px rgba(122,168,255,.35); }
-  .vol { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .vol .ic, .quick .ic { font-size: clamp(16px, 5.4vh, 24px); }
-  .voice { margin-top: clamp(6px, 2vh, 12px); height: clamp(38px, 11vh, 54px); border-radius: 99px; display: flex; align-items: center; gap: 10px;
-    padding: 0 6px 0 16px; background: rgba(255,255,255,.06); border: 1px solid var(--stroke); transition: background .3s, border-color .3s; }
-  .voice .txt { flex: 1; font-size: clamp(11px, 3.3vh, 15px); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .voice .txt b { color: var(--txt); font-weight: 600; }
-  .voice .micb { width: clamp(28px, 8.5vh, 42px); height: clamp(28px, 8.5vh, 42px); border-radius: 50%; display: grid; place-items: center;
-    background: linear-gradient(145deg, var(--acc), var(--acc2)); color: #fff; font-size: clamp(14px, 4.4vh, 20px); flex: none; }
-  .voice.listening { border-color: rgba(122,168,255,.6); background: rgba(122,168,255,.12); }
-  .voice.listening .micb { animation: ping 1.2s var(--ease) infinite; }
-  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(122,168,255,.7); } 100% { box-shadow: 0 0 0 14px rgba(122,168,255,0); } }
+  /* ---------- now playing ---------- */
+  .np { display: flex; gap: clamp(12px, 4vh, 24px); padding: var(--pad); min-height: 0; align-items: stretch; }
+  .art { align-self: center; width: 44%; height: auto; max-height: 100%; aspect-ratio: 1; border-radius: 16px; object-fit: cover; flex: none; background: #1a1a1d;
+    box-shadow: 0 14px 40px -12px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.05);
+    transition: transform .6s var(--spring), opacity .4s; }
+  body:not(.playing) .art { transform: scale(.95); }
+  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .meta .head { display: flex; align-items: center; gap: 4px; }
+  .meta .head .lbl { color: color-mix(in srgb, var(--a) 60%, white); opacity: .9; flex: 1; }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; margin-right: 6px; }
+  .bars i { width: 2.5px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--a) 75%, white); }
+  body.playing .bars i { animation: bar 1.1s var(--ease) infinite; }
+  .bars i:nth-child(2) { animation-delay: -.4s; } .bars i:nth-child(3) { animation-delay: -.75s; }
+  @keyframes bar { 0%, 100% { height: 3px; } 50% { height: 11px; } }
+  #title { margin-top: auto; font-family: "Segoe UI Variable Display", "Google Sans", Roboto, sans-serif;
+    font-size: clamp(16px, 6.4vh, 30px); font-weight: 600; letter-spacing: -.01em; line-height: 1.15;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #artist { color: var(--t2); font-size: clamp(12px, 4vh, 17px); margin-top: .5vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .swap { animation: swap .5s var(--ease); }
+  @keyframes swap { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-  /* ---------- power card ---------- */
-  .power { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.25fr 1fr 1fr; gap: 6px; margin-top: clamp(6px, 2vh, 12px); }
-  .tile { position: relative; overflow: hidden; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid var(--stroke);
-    display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 0 clamp(10px, 3vh, 16px);
-    transition: transform .15s var(--ease), background .2s; text-align: left; }
-  .tile .ic { font-size: clamp(16px, 5vh, 22px); color: var(--dim); }
-  .tile .n { font-size: clamp(11px, 3.4vh, 15px); font-weight: 600; }
-  .tile .s { font-size: clamp(9px, 2.6vh, 11px); color: var(--faint); }
-  .tile.hero { grid-column: span 2; flex-direction: row; align-items: center; gap: 12px;
-    background: linear-gradient(135deg, rgba(122,168,255,.20), rgba(180,140,255,.16)); border-color: rgba(160,150,255,.25); }
-  .tile.hero .ic { font-size: clamp(22px, 7vh, 30px); color: #d9ccff; }
-  .tile.danger .ic { color: #ff9aa4; }
-  /* hold-to-confirm fill */
-  .tile::after { content: ""; position: absolute; inset: 0; background: rgba(255,93,108,.28); transform-origin: left; transform: scaleX(0); }
-  .tile.hero::after { background: rgba(180,140,255,.35); }
-  .tile.holding::after { transform: scaleX(1); transition: transform .75s linear; }
-  .tile > * { position: relative; z-index: 1; }
+  .prog { display: flex; align-items: center; gap: 10px; margin-top: clamp(8px, 3vh, 16px);
+    font-size: clamp(9.5px, 2.7vh, 11.5px); color: var(--t3); font-variant-numeric: tabular-nums; }
+  .track { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .track i { display: block; height: 100%; width: 0; border-radius: 4px; background: color-mix(in srgb, var(--a) 80%, white); transition: width .9s linear; }
 
-  /* ---------- overlays ---------- */
-  .overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(5,6,10,.55);
-    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); opacity: 0; pointer-events: none; transition: opacity .35s var(--ease); }
-  .overlay.show { opacity: 1; pointer-events: auto; }
-  .modal { padding: clamp(18px, 6vh, 36px) clamp(24px, 8vh, 48px); display: flex; align-items: center; gap: clamp(18px, 6vh, 40px);
-    transform: scale(.96); transition: transform .35s var(--ease); }
-  .overlay.show .modal { transform: none; }
-  .ring { position: relative; width: clamp(110px, 40vh, 200px); height: clamp(110px, 40vh, 200px); flex: none; }
+  .ctrls { display: flex; align-items: center; gap: clamp(4px, 1.6vh, 10px); margin-top: clamp(8px, 3vh, 16px); }
+  .cb { flex: none; width: clamp(36px, 11vh, 50px); height: clamp(36px, 11vh, 50px); border-radius: 50%; display: grid; place-items: center;
+    font-size: clamp(16px, 5vh, 22px); color: #fff; }
+  .cb:active { background: rgba(255,255,255,.1); }
+  .cb.pp { width: clamp(44px, 13.5vh, 60px); height: clamp(44px, 13.5vh, 60px); background: rgba(255,255,255,.95); color: #111;
+    font-size: clamp(16px, 5vh, 22px); box-shadow: 0 6px 24px -6px color-mix(in srgb, var(--a) 70%, transparent); }
+  .ctrls .sp { flex: 1; }
+  .pillb { height: clamp(32px, 9.5vh, 42px); padding: 0 clamp(10px, 3vh, 15px); border-radius: 99px; display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px var(--line); font-size: clamp(11px, 3.2vh, 13.5px); font-weight: 600; color: var(--t2); }
+  .pillb svg { font-size: 1.25em; }
+  .pillb:active { background: rgba(255,255,255,.13); }
+  .empty .art { opacity: .35; }
+
+  /* ---------- dock ---------- */
+  .dock { grid-column: 1 / -1; display: flex; align-items: center; gap: clamp(6px, 1.8vh, 10px); padding: clamp(6px, 1.6vh, 9px); border-radius: 99px; }
+  .voice { flex: 1; min-width: 0; height: clamp(36px, 11vh, 50px); border-radius: 99px; display: flex; align-items: center; gap: 10px;
+    padding: 0 16px 0 6px; background: rgba(255,255,255,.05); transition: background .3s, box-shadow .3s; }
+  .voice .mic { width: clamp(28px, 8.6vh, 38px); height: clamp(28px, 8.6vh, 38px); border-radius: 50%; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--a) 85%, white); color: #fff; font-size: clamp(14px, 4.2vh, 18px); flex: none; }
+  .voice .vt { flex: 1; min-width: 0; text-align: left; font-size: clamp(11px, 3.3vh, 14px); color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .voice .vt b { color: #fff; font-weight: 600; }
+  .voice.listening { background: color-mix(in srgb, var(--a) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 50%, transparent); }
+  .voice.listening .mic { animation: ping 1.2s var(--ease) infinite; }
+  @keyframes ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 70%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
+
+  .db { position: relative; overflow: hidden; height: clamp(36px, 11vh, 50px); min-width: clamp(36px, 11vh, 50px); border-radius: 99px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 clamp(10px, 3vh, 16px);
+    background: rgba(255,255,255,.05); font-size: clamp(11px, 3.2vh, 13.5px); font-weight: 600; color: var(--t2); flex: none; }
+  .db svg { font-size: clamp(15px, 4.6vh, 19px); }
+  .db.icon { padding: 0; }
+  .db.night { color: #fff; background: rgba(255,255,255,.1); }
+  .db.danger { color: #ff8b8f; }
+  .db > * { position: relative; z-index: 1; }
+  .db::after { content: ""; position: absolute; inset: 0; background: rgba(255,90,95,.35); transform: scaleX(0); transform-origin: left; }
+  .db.night::after { background: color-mix(in srgb, var(--a) 45%, transparent); }
+  .db.holding::after { transform: scaleX(1); transition: transform .75s linear; }
+  .db:active { background: rgba(255,255,255,.1); }
+  .sep { width: 1px; height: 50%; background: var(--line); flex: none; }
+
+  /* ---------- sheets & dialogs ---------- */
+  .layer { position: fixed; inset: 0; z-index: 10; background: rgba(4,4,6,.55); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+    opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
+  .layer.show { opacity: 1; pointer-events: auto; }
+  .center { display: grid; place-items: center; }
+  .dialog { display: flex; align-items: center; gap: clamp(18px, 6vh, 36px); padding: clamp(18px, 6vh, 32px) clamp(22px, 7vh, 40px);
+    transform: translateY(10px) scale(.97); transition: transform .45s var(--spring); }
+  .layer.show .dialog { transform: none; }
+  .dialog h2 { font-family: "Segoe UI Variable Display", "Google Sans", Roboto, sans-serif; font-weight: 600; font-size: clamp(18px, 6vh, 28px); }
+  .dialog p { color: var(--t2); font-size: clamp(12px, 3.6vh, 15px); margin: 4px 0 clamp(12px, 4vh, 20px); }
+  .btn { height: clamp(38px, 11.5vh, 50px); padding: 0 clamp(18px, 6vh, 28px); border-radius: 99px; font-weight: 600; font-size: clamp(13px, 3.8vh, 16px);
+    background: #fff; color: #111; }
+  .btn.sec { background: rgba(255,255,255,.08); color: #fff; box-shadow: inset 0 0 0 1px var(--line); margin-left: 6px; }
+  .ring { position: relative; width: clamp(100px, 38vh, 180px); height: clamp(100px, 38vh, 180px); flex: none; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-  .ring circle { fill: none; stroke-width: 6; }
-  .ring .trk { stroke: rgba(255,255,255,.08); }
-  .ring .prg { stroke: url(#grad); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-  .ring .num { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(32px, 13vh, 64px); font-weight: 200; font-variant-numeric: tabular-nums; }
-  .modal h2 { margin: 0 0 4px; font-weight: 500; font-size: clamp(18px, 6vh, 30px); }
-  .modal p { margin: 0 0 clamp(10px, 4vh, 22px); color: var(--dim); font-size: clamp(12px, 3.6vh, 16px); }
-  .cta { height: clamp(40px, 12vh, 56px); padding: 0 clamp(20px, 6vh, 32px); border-radius: 99px; font-weight: 600; font-size: clamp(13px, 4vh, 17px);
-    background: #fff; color: #0b0d14; }
-  .cta.ghost { background: rgba(255,255,255,.08); color: var(--txt); border: 1px solid var(--stroke); margin-left: 8px; }
-  #alarm .modal { animation: glow 1.4s ease-in-out infinite; }
-  @keyframes glow { 50% { box-shadow: 0 0 0 1px rgba(255,177,92,.5), 0 0 60px rgba(255,177,92,.35); } }
-  #alarm .big { font-size: clamp(40px, 16vh, 80px); color: var(--warn); }
+  .ring circle { fill: none; stroke-width: 5; }
+  .ring .bg { stroke: rgba(255,255,255,.08); }
+  .ring .fg { stroke: color-mix(in srgb, var(--a) 80%, white); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 300; font-size: clamp(30px, 12vh, 58px); font-variant-numeric: tabular-nums; }
+  .bell { font-size: clamp(40px, 15vh, 72px); color: color-mix(in srgb, var(--a) 70%, white); animation: ring 1s var(--ease) infinite; }
+  @keyframes ring { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-14deg); } }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper b { font-weight: 300; font-size: clamp(36px, 14vh, 66px); min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
 
-  .stepper { display: flex; align-items: center; gap: 10px; margin-bottom: clamp(10px, 4vh, 20px); }
-  .stepper .v { font-size: clamp(36px, 15vh, 72px); font-weight: 200; min-width: 3.2ch; text-align: center; font-variant-numeric: tabular-nums; }
-  .stepper .pill { padding: 0 14px; }
+  /* search */
+  #search { display: flex; flex-direction: column; padding: var(--pad); gap: var(--gap); }
+  .sbar { display: flex; align-items: center; gap: 10px; height: clamp(40px, 12vh, 54px); padding: 0 6px 0 16px; border-radius: 99px; flex: none; }
+  .sbar input { flex: 1; min-width: 0; outline: none; font-size: clamp(13px, 4vh, 17px); user-select: text; -webkit-user-select: text; }
+  .sbar input::-webkit-search-cancel-button { display: none; }
+  .sbar input::placeholder { color: var(--t3); }
+  .sbar > svg { color: var(--t3); font-size: 1.2em; }
+  .results { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start;
+    -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
+  .res { display: flex; align-items: center; gap: 12px; padding: 7px; border-radius: 14px; text-align: left; background: rgba(255,255,255,.04); }
+  .res:active { background: rgba(255,255,255,.1); }
+  .res img { width: clamp(40px, 12vh, 54px); height: clamp(40px, 12vh, 54px); border-radius: 9px; object-fit: cover; background: #222; flex: none; }
+  .res .rt { font-weight: 600; font-size: clamp(12px, 3.6vh, 15px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res .ra { color: var(--t3); font-size: clamp(10.5px, 3vh, 12.5px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .res > div { min-width: 0; }
+  .hint { grid-column: 1 / -1; color: var(--t3); text-align: center; padding: 8vh 0; font-size: clamp(12px, 3.6vh, 15px); }
+  .recent { display: flex; gap: 6px; flex-wrap: wrap; grid-column: 1 / -1; }
+  .skel { height: clamp(54px, 16vh, 68px); border-radius: 14px; background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.08), rgba(255,255,255,.04));
+    background-size: 200% 100%; animation: sk 1.2s linear infinite; }
+  @keyframes sk { to { background-position: -200% 0; } }
 
-  #toast { position: fixed; top: var(--gap); left: 50%; z-index: 20; transform: translate(-50%, -150%); padding: 9px 18px; border-radius: 99px;
-    font-size: clamp(11px, 3.4vh, 14px); font-weight: 500; transition: transform .4s var(--ease); }
+  #toast { position: fixed; z-index: 30; left: 50%; top: var(--pad); transform: translate(-50%, -160%); padding: 9px 16px; border-radius: 99px;
+    font-size: clamp(11px, 3.3vh, 13.5px); font-weight: 600; transition: transform .45s var(--spring); white-space: nowrap; }
   #toast.show { transform: translate(-50%, 0); }
 
-  /* portrait fallback */
   @media (orientation: portrait) {
     html, body { overflow: auto; }
-    .app { position: relative; grid-template-columns: 1fr; min-height: 100%; }
-    .card { min-height: 38vh; }
+    .app { position: relative; grid-template-columns: 1fr; grid-template-rows: auto; min-height: 100%; }
+    .np { height: 42vh; } .dock { flex-wrap: wrap; border-radius: 24px; }
   }
 </style>
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute">
-  <defs>
-    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7aa8ff"/><stop offset="1" stop-color="#b48cff"/></linearGradient>
-  </defs>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 4.5v15l9.5-7.5z" fill="currentColor" stroke="none"/><path d="M17 5.5v13M20.5 5.5v13" stroke-width="2.4"/></symbol>
-  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></symbol>
-  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></symbol>
-  <symbol id="i-spk" viewBox="0 0 24 24"><path d="M3.5 9.5h3.5l5-4v13l-5-4H3.5z"/></symbol>
-  <symbol id="i-vdown" viewBox="0 0 24 24"><path d="M3.5 9.5h3.5l5-4v13l-5-4H3.5z"/><path d="M16 12h5"/></symbol>
-  <symbol id="i-vup" viewBox="0 0 24 24"><path d="M3.5 9.5h3.5l5-4v13l-5-4H3.5z"/><path d="M16 12h5M18.5 9.5v5"/></symbol>
-  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3.5 9.5h3.5l5-4v13l-5-4H3.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
-  <symbol id="i-zz" viewBox="0 0 24 24"><path d="M4 8h6l-6 8h6M14 4h6l-6 7h6"/></symbol>
-  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
-  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a1 1 0 0 0 1.53.85l11.2-7.2a1 1 0 0 0 0-1.7L8.53 3.95A1 1 0 0 0 7 4.8z"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.3"/><rect x="14" y="4" width="4.5" height="16" rx="1.3"/></symbol>
+  <symbol id="ic-prev" viewBox="0 0 24 24"><rect x="4" y="5" width="2.5" height="14" rx="1"/><path d="M19 5.5v13a1 1 0 0 1-1.5.86L8.2 12.86a1 1 0 0 1 0-1.72l9.3-6.5A1 1 0 0 1 19 5.5z"/></symbol>
+  <symbol id="ic-next" viewBox="0 0 24 24"><rect x="17.5" y="5" width="2.5" height="14" rx="1"/><path d="M5 5.5v13a1 1 0 0 0 1.5.86l9.3-6.5a1 1 0 0 0 0-1.72l-9.3-6.5A1 1 0 0 0 5 5.5z"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="ic-screen" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16.5V20"/></symbol>
+  <symbol id="ic-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="ic-zz" viewBox="0 0 24 24"><path d="M4 9h6l-6 7h6M14 4h6l-6 7h6"/></symbol>
+  <symbol id="ic-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="ic-restart" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="ic-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
 </svg>
 
-<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
-<div class="grain"></div>
+<div class="frost" id="frostA"></div><div class="frost" id="frostB"></div>
+<div class="tint"></div>
 
 <main class="app">
-  <!-- Clock + timers -->
-  <section class="glass card" id="clockCard">
-    <div class="row spread">
-      <span class="chip" id="status"><span class="dot"></span><span id="statusTxt">Connecting</span></span>
-      <button class="iconbtn" id="dimBtn" title="Night mode"><svg class="ic"><use href="#i-moon"/></svg></button>
+  <section class="panel clockp">
+    <div class="toprow">
+      <span class="conn" id="conn"><i></i><span id="connTxt">Connecting</span></span>
+      <button class="ghost" id="dimBtn"><svg class="i"><use href="#ic-moon"/></svg></button>
     </div>
     <div id="clock">--:--</div>
     <div id="date"></div>
     <div class="timers" id="timers"></div>
-    <div class="quick">
-      <button class="pill" data-min="1">1m</button>
-      <button class="pill" data-min="5">5m</button>
-      <button class="pill" data-min="10">10m</button>
-      <button class="pill" data-min="25">25m</button>
-      <button class="pill" id="customBtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+    <div class="chips">
+      <button class="chip tap" data-min="1">1m</button>
+      <button class="chip tap" data-min="5">5m</button>
+      <button class="chip tap" data-min="10">10m</button>
+      <button class="chip tap" data-min="25">25m</button>
+      <button class="chip tap" id="customBtn"><svg class="i"><use href="#ic-plus"/></svg></button>
     </div>
   </section>
 
-  <!-- Media + voice -->
-  <section class="glass card">
-    <div class="label">Media</div>
-    <div class="transport">
-      <button class="round sm" data-act="prev"><svg class="ic"><use href="#i-prev"/></svg></button>
-      <button class="round lg" data-act="play_pause"><svg class="ic"><use href="#i-play"/></svg></button>
-      <button class="round sm" data-act="next"><svg class="ic"><use href="#i-next"/></svg></button>
+  <section class="panel np empty" id="np">
+    <img class="art" id="art" alt="">
+    <div class="meta">
+      <div class="head">
+        <span class="bars"><i></i><i></i><i></i></span>
+        <span class="lbl" id="npLbl">Pulse</span>
+        <button class="ghost" id="showPc" title="Show on PC"><svg class="i"><use href="#ic-screen"/></svg></button>
+      </div>
+      <div id="title">Nothing playing</div>
+      <div id="artist">Search for a song to start</div>
+      <div class="prog" id="prog"><span id="cur">0:00</span><div class="track"><i id="fill"></i></div><span id="dur">0:00</span></div>
+      <div class="ctrls">
+        <button class="cb tap" data-m="prev"><svg class="f"><use href="#ic-prev"/></svg></button>
+        <button class="cb pp tap" data-m="playpause"><svg class="f" id="ppI"><use href="#ic-play"/></svg></button>
+        <button class="cb tap" data-m="next"><svg class="f"><use href="#ic-next"/></svg></button>
+        <span class="sp"></span>
+        <button class="pillb tap" id="openSearch"><svg class="i"><use href="#ic-search"/></svg>Search</button>
+      </div>
     </div>
-    <div class="vol">
-      <button class="pill" data-act="vol_down" data-times="2"><svg class="ic"><use href="#i-vdown"/></svg></button>
-      <button class="pill" data-act="mute"><svg class="ic"><use href="#i-mute"/></svg></button>
-      <button class="pill" data-act="vol_up" data-times="2"><svg class="ic"><use href="#i-vup"/></svg></button>
-    </div>
-    <button class="voice" id="voice">
-      <span class="txt" id="heard">Tap to speak</span>
-      <span class="micb"><svg class="ic"><use href="#i-mic"/></svg></span>
-    </button>
   </section>
 
-  <!-- Power -->
-  <section class="glass card">
-    <div class="label">PC</div>
-    <div class="power">
-      <button class="tile hero" data-hold="goodnight">
-        <svg class="ic"><use href="#i-moon"/></svg>
-        <span><span class="n" style="display:block">Goodnight</span><span class="s">Hold · shuts down in 60s</span></span>
-      </button>
-      <button class="tile" data-act="lock"><svg class="ic"><use href="#i-lock"/></svg><span class="n">Lock</span></button>
-      <button class="tile" data-hold="sleep"><svg class="ic"><use href="#i-zz"/></svg><span class="n">Sleep</span><span class="s">Hold</span></button>
-      <button class="tile" data-hold="restart"><svg class="ic"><use href="#i-restart"/></svg><span class="n">Restart</span><span class="s">Hold</span></button>
-      <button class="tile danger" data-hold="shutdown"><svg class="ic"><use href="#i-power"/></svg><span class="n">Shut down</span><span class="s">Hold</span></button>
-    </div>
-  </section>
+  <nav class="panel dock">
+    <button class="voice" id="voice"><span class="mic"><svg class="i"><use href="#ic-mic"/></svg></span><span class="vt" id="heard">Try “play Blinding Lights” or “timer 10 minutes”</span></button>
+    <span class="sep"></span>
+    <button class="db night" data-hold="goodnight"><svg class="i"><use href="#ic-moon"/></svg>Goodnight</button>
+    <button class="db icon tap" data-act="lock"><svg class="i"><use href="#ic-lock"/></svg></button>
+    <button class="db icon" data-hold="sleep"><svg class="i"><use href="#ic-zz"/></svg></button>
+    <button class="db icon" data-hold="restart"><svg class="i"><use href="#ic-restart"/></svg></button>
+    <button class="db icon danger" data-hold="shutdown"><svg class="i"><use href="#ic-power"/></svg></button>
+  </nav>
 </main>
 
-<!-- Shutdown countdown -->
-<div class="overlay" id="countdown">
-  <div class="glass modal">
-    <div class="ring">
-      <svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="45"/><circle class="prg" id="ringPrg" cx="50" cy="50" r="45" stroke-dasharray="282.7" stroke-dashoffset="0"/></svg>
-      <div class="num" id="cdNum">60</div>
-    </div>
-    <div>
-      <h2 id="cdTitle">Shutting down</h2>
-      <p>Your PC will power off. Save anything open.</p>
-      <button class="cta" id="cancelBtn">Cancel</button>
-    </div>
+<div class="layer" id="search">
+  <div class="sbar panel">
+    <svg class="i"><use href="#ic-search"/></svg>
+    <input id="q" type="search" enterkeyhint="search" placeholder="Search YouTube Music" autocomplete="off">
+    <button class="ghost" id="closeSearch"><svg class="i"><use href="#ic-x"/></svg></button>
+  </div>
+  <div class="results" id="results"></div>
+</div>
+
+<div class="layer center" id="countdown">
+  <div class="panel dialog">
+    <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="ringFg" cx="50" cy="50" r="45" stroke-dasharray="282.7"/></svg><b id="cdN">60</b></div>
+    <div><h2 id="cdT">Shutting down</h2><p>Save anything you have open.</p><button class="btn" id="cancelBtn">Cancel</button></div>
   </div>
 </div>
 
-<!-- Timer done -->
-<div class="overlay" id="alarm">
-  <div class="glass modal">
-    <svg class="ic big"><use href="#i-bell"/></svg>
-    <div>
-      <h2>Time's up</h2>
-      <p id="alarmLbl">Timer</p>
-      <button class="cta" id="stopAlarm">Stop</button>
-    </div>
+<div class="layer center" id="alarm">
+  <div class="panel dialog">
+    <svg class="i bell"><use href="#ic-bell"/></svg>
+    <div><h2>Time's up</h2><p id="alarmLbl">Timer</p><button class="btn" id="stopAlarm">Stop</button></div>
   </div>
 </div>
 
-<!-- Custom timer -->
-<div class="overlay" id="sheet">
-  <div class="glass modal" style="flex-direction:column;gap:0">
-    <div class="label" style="margin-bottom:8px">Custom timer · minutes</div>
+<div class="layer center" id="sheet">
+  <div class="panel dialog" style="flex-direction:column;gap:clamp(8px,3vh,16px)">
+    <span class="lbl">Timer · minutes</span>
     <div class="stepper">
-      <button class="pill" data-step="-5">−5</button>
-      <button class="pill" data-step="-1">−1</button>
-      <div class="v" id="stepV">15</div>
-      <button class="pill" data-step="1">+1</button>
-      <button class="pill" data-step="5">+5</button>
+      <button class="pillb tap" data-step="-5">−5</button><button class="pillb tap" data-step="-1">−1</button>
+      <b id="stepV">15</b>
+      <button class="pillb tap" data-step="1">+1</button><button class="pillb tap" data-step="5">+5</button>
     </div>
-    <div><button class="cta" id="stepGo">Start</button><button class="cta ghost" id="stepX">Cancel</button></div>
+    <div><button class="btn" id="stepGo">Start</button><button class="btn sec" id="stepX">Cancel</button></div>
   </div>
 </div>
 
-<div class="glass" id="toast"></div>
+<div class="panel" id="toast"></div>
 
 <script>
-// ================= helpers =================
-const $ = s => document.querySelector(s);
-const $$ = s => Array.from(document.querySelectorAll(s));
+// ================= basics =================
+const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
 const KEY = new URLSearchParams(location.search).get('key') || '';
 const NATIVE = window.DeskHubNative;
 const GOODNIGHT_DELAY = 60;
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 let toastT;
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
-}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2000); }
 function buzz(ms) { try { NATIVE ? NATIVE.vibrate(ms) : navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
-// ================= server link =================
-async function api(action, args = {}) {
-  try {
-    const r = await fetch('/api/' + action, {
-      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Key': KEY}, body: JSON.stringify(args)
-    });
-    setTimeout(pollState, 300);
-    return r.ok;
-  } catch (e) { setOnline(false); toast('PC not reachable'); return false; }
+async function post(path, args = {}) {
+  const r = await fetch(path, { method: 'POST', headers: {'Content-Type': 'application/json', 'X-Key': KEY}, body: JSON.stringify(args) });
+  return r.json();
 }
-
-function setOnline(on) {
-  $('#status').classList.toggle('on', on);
-  $('#statusTxt').textContent = on ? 'PC connected' : 'PC offline';
+async function api(action, args) {
+  try { const o = await post('/api/' + action, args); setTimeout(pollState, 300); return o; }
+  catch (e) { setOnline(false); toast('PC not reachable'); return {}; }
 }
+async function music(action, args) {
+  try { const o = await post('/api/music/' + action, args); if (o && o.ok === false && o.error) toast(o.error); setTimeout(pollMusic, 400); return o; }
+  catch (e) { toast('PC not reachable'); return {}; }
+}
+function setOnline(on) { $('#conn').classList.toggle('on', on); $('#connTxt').textContent = on ? 'Connected' : 'PC offline'; }
 
-let shutdownLeft = null, shutdownTotal = 60, shutdownKind = null;
+// ================= PC power =================
+let sdLeft = null, sdTotal = 60, sdKind = null;
 async function pollState() {
   try {
-    const r = await fetch('/api/state', {headers: {'X-Key': KEY}});
-    const s = await r.json();
+    const s = await (await fetch('/api/state', {headers: {'X-Key': KEY}})).json();
     setOnline(true);
-    if (s.shutdown_in != null && shutdownLeft == null) shutdownTotal = Math.max(s.shutdown_in, 1);
-    shutdownLeft = s.shutdown_in; shutdownKind = s.shutdown_kind;
+    if (s.shutdown_in != null && sdLeft == null) sdTotal = Math.max(s.shutdown_in, 1);
+    sdLeft = s.shutdown_in; sdKind = s.shutdown_kind;
   } catch (e) { setOnline(false); }
   renderCountdown();
 }
 setInterval(pollState, 3000); pollState();
-
 function renderCountdown() {
-  const o = $('#countdown');
-  if (shutdownLeft != null && shutdownLeft >= 0) {
-    o.classList.add('show');
-    $('#cdNum').textContent = shutdownLeft;
-    $('#cdTitle').textContent = shutdownKind === 'restart' ? 'Restarting' : 'Shutting down';
-    $('#ringPrg').style.strokeDashoffset = 282.7 * (1 - shutdownLeft / shutdownTotal);
-  } else o.classList.remove('show');
+  const show = sdLeft != null && sdLeft >= 0;
+  $('#countdown').classList.toggle('show', show);
+  if (!show) return;
+  $('#cdN').textContent = sdLeft;
+  $('#cdT').textContent = sdKind === 'restart' ? 'Restarting' : 'Shutting down';
+  $('#ringFg').style.strokeDashoffset = 282.7 * (1 - sdLeft / sdTotal);
 }
-setInterval(() => { if (shutdownLeft > 0) { shutdownLeft--; renderCountdown(); } }, 1000);
-$('#cancelBtn').onclick = () => { api('cancel'); shutdownLeft = null; renderCountdown(); document.body.classList.remove('dim'); toast('Cancelled'); };
-
-function power(kind, delay) {
-  shutdownTotal = delay; shutdownLeft = delay; shutdownKind = kind; renderCountdown();
-  api(kind, {delay});
-}
+setInterval(() => { if (sdLeft > 0) { sdLeft--; renderCountdown(); } }, 1000);
+$('#cancelBtn').onclick = () => { api('cancel'); sdLeft = null; renderCountdown(); document.body.classList.remove('dim'); toast('Cancelled'); };
+function power(kind, delay) { sdTotal = delay; sdLeft = delay; sdKind = kind; renderCountdown(); api(kind, {delay}); }
 function goodnight() {
+  if (np.playing) music('cmd', {name: 'playpause'});
   power('shutdown', GOODNIGHT_DELAY);
   setTimeout(() => document.body.classList.add('dim'), 400);
 }
 
-// ================= buttons =================
-const LABELS = {play_pause: 'Play / pause', next: 'Next track', prev: 'Previous track', vol_up: 'Volume up',
-  vol_down: 'Volume down', mute: 'Mute toggled', lock: 'PC locked'};
-$$('[data-act]').forEach(b => b.addEventListener('click', () => {
-  unlockAudio(); buzz(15);
-  api(b.dataset.act, {times: +(b.dataset.times || 1)});
-  toast(LABELS[b.dataset.act] || 'Done');
-}));
-
-// Hold-to-confirm for anything that turns the PC off
-const HOLD_MS = 750;
-const HOLD_ACTIONS = {
-  goodnight: () => goodnight(),
-  sleep: () => { api('sleep'); toast('PC going to sleep'); },
-  restart: () => power('restart', 10),
-  shutdown: () => power('shutdown', 10),
-};
+$$('[data-act]').forEach(b => b.addEventListener('click', () => { buzz(12); api(b.dataset.act); toast('PC locked'); }));
+const HOLD = { goodnight, sleep: () => { api('sleep'); toast('PC going to sleep'); }, restart: () => power('restart', 10), shutdown: () => power('shutdown', 10) };
 $$('[data-hold]').forEach(b => {
   let t;
-  const start = e => { e.preventDefault(); unlockAudio(); b.classList.add('holding');
-    t = setTimeout(() => { b.classList.remove('holding'); buzz(40); HOLD_ACTIONS[b.dataset.hold](); }, HOLD_MS); };
-  const end = () => { if (b.classList.contains('holding')) { b.classList.remove('holding'); clearTimeout(t); toast('Hold to confirm'); } };
-  b.addEventListener('pointerdown', start);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); b.classList.add('holding');
+    t = setTimeout(() => { b.classList.remove('holding'); buzz(40); HOLD[b.dataset.hold](); }, 750); });
+  const end = () => { if (b.classList.contains('holding')) { b.classList.remove('holding'); clearTimeout(t); toast('Press and hold'); } };
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, end));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
 
-// ================= clock + night mode =================
+// ================= music (Pulse) =================
+let np = {}, npAt = 0, lastKey = '', frostFlip = false;
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const NO_ART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#1a1a1d"/><path d="M10 15.5V8.5l6-1.2v6.5" stroke="#555" stroke-width="1.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="15.6" r="1.5" fill="#555"/><circle cx="14.6" cy="14" r="1.5" fill="#555"/></svg>');
+
+async function pollMusic() {
+  try { np = await (await fetch('/api/music/np', {headers: {'X-Key': KEY}})).json(); npAt = Date.now(); }
+  catch (e) { np = {}; }
+  renderMusic();
+}
+setInterval(pollMusic, 1500); pollMusic();
+
+function renderMusic() {
+  const has = np.running && np.hasTrack;
+  const playing = has && np.playing && !np.ad;
+  document.body.classList.toggle('playing', !!playing);
+  $('#np').classList.toggle('empty', !has);
+  $('#ppI').innerHTML = '<use href="#ic-' + (playing ? 'pause' : 'play') + '"/>';
+  if (np.colors && np.colors[0]) document.documentElement.style.setProperty('--a', np.colors[0]);
+
+  const key = has ? np.title + '|' + np.artist + '|' + np.ad : (np.running ? 'idle' : 'off');
+  if (key !== lastKey) {
+    lastKey = key;
+    $('#title').textContent = has ? (np.ad ? 'Ad' : np.title) : (np.running ? 'Nothing playing' : 'Pulse is closed');
+    $('#artist').textContent = has ? np.artist : (np.running ? 'Search for a song to start' : 'Search, or tap the screen icon to open it');
+    $('#title').classList.remove('swap'); void $('#title').offsetWidth; $('#title').classList.add('swap');
+    $('#art').src = has && np.art ? np.art : NO_ART;
+    const a = $('#frostA'), b = $('#frostB');
+    const [on, off] = (frostFlip = !frostFlip) ? [a, b] : [b, a];
+    if (has && np.art) { on.style.backgroundImage = 'url("' + np.art + '")'; on.classList.add('on'); } else on.classList.remove('on');
+    off.classList.remove('on');
+  }
+  $('#npLbl').textContent = !np.running ? 'Pulse' : np.ad ? 'Skipping ad…' : playing ? 'Now playing' : has ? 'Paused' : 'Pulse';
+  $('#prog').style.visibility = has && np.duration ? 'visible' : 'hidden';
+  tickProgress();
+}
+function tickProgress() {
+  if (!np.hasTrack || !np.duration) return;
+  const t = Math.min(np.duration, np.time + (np.playing ? (Date.now() - npAt) / 1000 : 0));
+  $('#cur').textContent = fmt(t); $('#dur').textContent = fmt(np.duration);
+  $('#fill').style.width = (100 * t / np.duration) + '%';
+}
+setInterval(tickProgress, 500);
+
+$$('[data-m]').forEach(b => b.onclick = () => {
+  buzz(12);
+  if (b.dataset.m === 'playpause' && np.hasTrack) { np.playing = !np.playing; renderMusic(); }
+  music('cmd', {name: b.dataset.m});
+});
+$('#showPc').onclick = () => { buzz(12); toast('Opening Pulse on your PC'); music('open'); };
+
+// ---- search ----
+let recent = [];
+try { recent = JSON.parse(localStorage.getItem('dh_recent') || '[]'); } catch (e) {}
+function openSearch() { $('#search').classList.add('show'); renderRecent(); setTimeout(() => $('#q').focus(), 250); }
+function closeSearch() { $('#search').classList.remove('show'); $('#q').blur(); }
+function renderRecent() {
+  if ($('#q').value.trim()) return;
+  $('#results').innerHTML = recent.length
+    ? '<div class="recent">' + recent.map(r => `<button class="pillb tap" data-r="${esc(r)}">${esc(r)}</button>`).join('') + '</div>'
+    : '<div class="hint">Search for a song, artist or album</div>';
+  $$('[data-r]').forEach(b => b.onclick = () => { $('#q').value = b.dataset.r; doSearch(b.dataset.r); });
+}
+async function doSearch(q) {
+  q = q.trim(); if (!q) return;
+  $('#q').blur();
+  recent = [q, ...recent.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+  try { localStorage.setItem('dh_recent', JSON.stringify(recent)); } catch (e) {}
+  $('#results').innerHTML = '<div class="skel"></div>'.repeat(6);
+  const o = await music('search', {q});
+  const res = (o && o.results) || [];
+  if (!res.length) { $('#results').innerHTML = `<div class="hint">${o && o.error ? esc(o.error) : 'No results'}</div>`; return; }
+  $('#results').innerHTML = res.map((r, i) => `<button class="res" data-i="${i}"><img src="${esc(r.thumb)}" alt="" loading="lazy">
+    <div><div class="rt">${esc(r.title)}</div><div class="ra">${esc([r.artist, r.detail].filter(Boolean).join(' · '))}</div></div></button>`).join('');
+  $$('.res').forEach(b => b.onclick = () => { playResult(res[+b.dataset.i]); closeSearch(); });
+}
+function playResult(r) {
+  buzz(15); toast('Playing ' + r.title);
+  np = {...np, running: true, hasTrack: true, playing: true, ad: false, title: r.title, artist: r.artist,
+    art: (r.thumb || '').replace(/=w\d+-h\d+/, '=w544-h544'), time: 0, duration: 0};
+  npAt = Date.now(); renderMusic();
+  music('play', {videoId: r.videoId});
+}
+async function searchAndPlay(q) {
+  say('Finding <b>' + esc(q) + '</b>…');
+  const o = await music('search', {q});
+  const r = o && o.results && o.results[0];
+  if (!r) { say("Couldn't find " + esc(q)); settle(); return; }
+  playResult(r); say('<b>Playing ' + esc(r.title) + '</b> · ' + esc(r.artist)); settle();
+}
+$('#openSearch').onclick = openSearch;
+$('#closeSearch').onclick = closeSearch;
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch($('#q').value); });
+$('#q').addEventListener('input', () => { if (!$('#q').value.trim()) renderRecent(); });
+
+// ================= clock / night =================
 function tick() {
-  const d = new Date();
-  let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0');
-  const ampm = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
-  $('#clock').innerHTML = h + ':' + m + '<span class="ampm">' + ampm + '</span>';
+  const d = new Date(); let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0');
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  $('#clock').innerHTML = h + ':' + m + '<small>' + ap + '</small>';
   $('#date').textContent = d.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'});
 }
 setInterval(tick, 1000); tick();
-
 $('#dimBtn').onclick = () => document.body.classList.toggle('dim');
-// In night mode, the first tap only wakes the screen (it doesn't press anything).
 let wokeAt = 0;
 document.addEventListener('pointerdown', e => {
-  if (document.body.classList.contains('dim') && !e.target.closest('.overlay.show')) {
-    document.body.classList.remove('dim'); wokeAt = Date.now(); e.stopPropagation(); e.preventDefault();
-  }
+  if (document.body.classList.contains('dim') && !e.target.closest('.layer.show')) { document.body.classList.remove('dim'); wokeAt = Date.now(); e.stopPropagation(); e.preventDefault(); }
 }, true);
-document.addEventListener('click', e => {
-  if (Date.now() - wokeAt < 600) { e.stopPropagation(); e.preventDefault(); }
-}, true);
+document.addEventListener('click', e => { if (Date.now() - wokeAt < 600) { e.stopPropagation(); e.preventDefault(); } }, true);
 if (!NATIVE) $('#clock').onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
-
-let wakeLock;
-async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
-keepAwake();
+async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); }); keepAwake();
 
 // ================= timers =================
 let timers = [], audioCtx, alarmLoop;
 try { timers = JSON.parse(localStorage.getItem('dh_timers') || '[]'); } catch (e) {}
-function saveTimers() { try { localStorage.setItem('dh_timers', JSON.stringify(timers)); } catch (e) {} }
-function unlockAudio() {
-  try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
-}
-
-function fmt(s) {
-  s = Math.max(0, Math.ceil(s));
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
-}
-function label(sec) {
-  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
-  return [h && h + 'h', m && m + 'm', s && s + 's'].filter(Boolean).join(' ');
-}
+const saveTimers = () => { try { localStorage.setItem('dh_timers', JSON.stringify(timers)); } catch (e) {} };
+function unlockAudio() { try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {} }
+document.addEventListener('pointerdown', unlockAudio);
+const tfmt = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const label = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return [h && h + 'h', m && m + 'm', s && s + 's'].filter(Boolean).join(' '); };
 function addTimer(sec) {
-  unlockAudio();
   timers.push({id: Date.now() + Math.random(), end: Date.now() + sec * 1000, total: sec, label: label(sec)});
   if (timers.length > 3) timers.shift();
   saveTimers(); renderTimers(); toast(label(sec) + ' timer started');
 }
-function removeTimer(id) { timers = timers.filter(t => t.id !== id); saveTimers(); renderTimers(); }
-
 function renderTimers() {
-  const box = $('#timers');
-  const running = timers.filter(t => !t.ringing);
-  box.innerHTML = '';
-  running.slice(-2).forEach(t => {
-    const left = (t.end - Date.now()) / 1000;
-    const el = document.createElement('div');
+  const box = $('#timers'); box.innerHTML = '';
+  timers.filter(t => !t.ringing).slice(-2).forEach(t => {
+    const left = (t.end - Date.now()) / 1000, el = document.createElement('div');
     el.className = 'timer';
-    el.innerHTML = `<span class="t">${fmt(left)}</span><span class="l">${t.label}</span>
-      <button><svg class="ic"><use href="#i-x"/></svg></button><span class="bar" style="width:${100 * (1 - left / t.total)}%"></span>`;
-    el.querySelector('button').onclick = () => removeTimer(t.id);
+    el.innerHTML = `<span class="t">${tfmt(left)}</span><span class="l">${t.label}</span><button class="ghost"><svg class="i"><use href="#ic-x"/></svg></button><span class="fill" style="width:${100 * (1 - left / t.total)}%"></span>`;
+    el.querySelector('button').onclick = () => { timers = timers.filter(x => x.id !== t.id); saveTimers(); renderTimers(); };
     box.appendChild(el);
   });
   const ringing = timers.filter(t => t.ringing);
@@ -449,113 +520,88 @@ function renderTimers() {
   if (!ringing.length && alarmLoop) { clearInterval(alarmLoop); alarmLoop = null; }
 }
 setInterval(() => {
-  let changed = false;
-  timers.forEach(t => { if (!t.ringing && Date.now() >= t.end) { t.ringing = true; changed = true; } });
-  if (changed) saveTimers();
-  renderTimers();
+  let ch = false; timers.forEach(t => { if (!t.ringing && Date.now() >= t.end) { t.ringing = true; ch = true; } });
+  if (ch) saveTimers(); renderTimers();
 }, 500);
 $('#stopAlarm').onclick = () => { timers = timers.filter(t => !t.ringing); saveTimers(); renderTimers(); };
-
 function beep() {
-  buzz(500);
-  if (!audioCtx) return;
+  buzz(500); if (!audioCtx) return;
   [0, .18, .36].forEach((off, i) => {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'sine'; o.frequency.value = [880, 1046, 1318][i];
-    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.value = [880, 1046, 1318][i]; o.connect(g); g.connect(audioCtx.destination);
     const t0 = audioCtx.currentTime + off;
-    g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.4, t0 + .02);
-    g.gain.exponentialRampToValueAtTime(.0001, t0 + .3);
+    g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.4, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + .3);
     o.start(t0); o.stop(t0 + .32);
   });
 }
-
-$$('[data-min]').forEach(b => b.onclick = () => { buzz(15); addTimer(+b.dataset.min * 60); });
+$$('[data-min]').forEach(b => b.onclick = () => { buzz(12); addTimer(+b.dataset.min * 60); });
 let stepV = 15;
 $('#customBtn').onclick = () => { $('#stepV').textContent = stepV; $('#sheet').classList.add('show'); };
 $$('[data-step]').forEach(b => b.onclick = () => { stepV = Math.max(1, Math.min(600, stepV + +b.dataset.step)); $('#stepV').textContent = stepV; });
 $('#stepGo').onclick = () => { $('#sheet').classList.remove('show'); addTimer(stepV * 60); };
 $('#stepX').onclick = () => $('#sheet').classList.remove('show');
 
-// ================= voice commands =================
+// ================= voice =================
 const NUMS = {a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
   eleven:11, twelve:12, fifteen:15, twenty:20, thirty:30, forty:40, 'forty-five':45, fifty:50, sixty:60, half:0.5};
-
 function parseDuration(t) {
   let total = 0;
   const TENS = {twenty:20, thirty:30, forty:40, fifty:50}, ONES = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9};
   t = t.replace(/\b(twenty|thirty|forty|fifty)[\s-](one|two|three|four|five|six|seven|eight|nine)\b/g, (_, a, b) => TENS[a] + ONES[b]);
   const re = /(\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty-five|forty|fifty|sixty|half)\s*(?:an?\s+)?(hours?|hrs?|h\b|minutes?|mins?|m\b|seconds?|secs?|s\b)/g;
   let m;
-  while ((m = re.exec(t))) {
-    const n = isNaN(m[1]) ? NUMS[m[1]] : parseFloat(m[1]);
-    const u = m[2][0];
-    total += n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1);
-  }
-  if (/and a half/.test(t) && /hour/.test(t)) total += 1800;
-  else if (/and a half/.test(t) && /minute/.test(t)) total += 30;
+  while ((m = re.exec(t))) { const n = isNaN(m[1]) ? NUMS[m[1]] : parseFloat(m[1]); const u = m[2][0]; total += n * (u === 'h' ? 3600 : u === 'm' ? 60 : 1); }
+  if (/and a half/.test(t) && /hour/.test(t)) total += 1800; else if (/and a half/.test(t) && /minute/.test(t)) total += 30;
   return Math.round(total);
 }
 
 function handleCommand(raw) {
-  const t = raw.toLowerCase().replace(/^(hey\s+)?jarvis[,\s]*/, '').trim();
+  const t = raw.toLowerCase().replace(/^(hey\s+|ok\s+)?jarvis[,\s]*/, '').trim();
   const has = (...w) => w.some(x => t.includes(x));
-
   if (has('cancel', 'abort', 'stop') && has('shut', 'restart', 'turn off', 'reboot')) { $('#cancelBtn').click(); return 'Shutdown cancelled'; }
   if (has('stop', 'cancel', 'clear') && has('timer', 'alarm')) { timers = []; saveTimers(); renderTimers(); return 'Timers cleared'; }
   if (has('timer') || /^(\d+|a|an|one|two|three|five|ten|fifteen|twenty|thirty)\s+(min|sec|hour)/.test(t)) {
-    const s = parseDuration(t);
-    if (s > 0) { addTimer(s); return label(s) + ' timer'; }
-    return "Didn't catch how long";
+    const s = parseDuration(t); if (s > 0) { addTimer(s); return label(s) + ' timer'; } return "Didn't catch how long";
   }
   if (has('good night', 'goodnight', "i'm going to bed", 'going to sleep')) { goodnight(); return 'Goodnight'; }
-  if (has('shut down', 'shutdown', 'turn off the pc', 'turn off my pc', 'turn off the computer', 'turn off my computer', 'power off'))
-    { power('shutdown', 30); return 'Shutting down'; }
+  if (has('shut down', 'shutdown', 'turn off the pc', 'turn off my pc', 'turn off the computer', 'turn off my computer', 'power off')) { power('shutdown', 30); return 'Shutting down'; }
   if (has('restart', 'reboot')) { power('restart', 30); return 'Restarting'; }
-  if (has('lock')) return api('lock'), 'Locked';
-  if (has('sleep')) return api('sleep'), 'Sleeping';
-  if (has('unmute', 'mute')) return api('mute'), 'Mute toggled';
-  if (has('volume up', 'louder', 'turn it up')) return api('vol_up', {times: 5}), 'Volume up';
-  if (has('volume down', 'quieter', 'turn it down')) return api('vol_down', {times: 5}), 'Volume down';
-  if (has('next', 'skip')) return api('next'), 'Next track';
-  if (has('previous', 'go back', 'last song')) return api('prev'), 'Previous track';
-  if (has('pause', 'play', 'resume')) return api('play_pause'), 'Play / pause';
-  return "Didn't understand";
+  if (/^(open|show|launch)\b/.test(t) && has('music', 'pulse', 'youtube')) { music('open'); return 'Opening Pulse'; }
+  const pm = t.match(/^(?:play|put on|queue)\s+(?:the song\s+|some\s+)?(.+)$/);
+  if (pm && !/^(music|it|again|the music|something)$/.test(pm[1].trim())) { searchAndPlay(pm[1].replace(/\s+on (youtube music|pulse|youtube)$/, '')); return null; }
+  if (has('lock')) { api('lock'); return 'Locked'; }
+  if (has('sleep')) { api('sleep'); return 'Sleeping'; }
+  if (has('unmute', 'mute')) { api('mute'); return 'Mute toggled'; }
+  if (has('volume up', 'louder', 'turn it up')) { api('vol_up', {times: 5}); return 'Volume up'; }
+  if (has('volume down', 'quieter', 'turn it down')) { api('vol_down', {times: 5}); return 'Volume down'; }
+  if (has('next', 'skip')) { music('cmd', {name: 'next'}); return 'Next track'; }
+  if (has('previous', 'go back', 'last song')) { music('cmd', {name: 'prev'}); return 'Previous track'; }
+  if (has('pause', 'play', 'resume', 'stop the music')) { music('cmd', {name: 'playpause'}); return 'Play / pause'; }
+  return "Didn't understand that";
 }
 
-const voice = $('#voice');
-function say(html) { $('#heard').innerHTML = html; }
-let idleT;
-function settle() { clearTimeout(idleT); idleT = setTimeout(() => say('Tap to speak'), 6000); }
-const VOICE_ERRORS = {
-  'not-allowed': 'Allow microphone access for DeskHub',
-  'no-speech': "Didn't hear anything",
-  'network': 'Voice needs Wi-Fi on the phone',
-  'no-recognizer': 'Install or update the Google app'
-};
+const voice = $('#voice'), HINT = $('#heard').innerHTML;
+function say(h) { $('#heard').innerHTML = h; }
+let idleT; function settle() { clearTimeout(idleT); idleT = setTimeout(() => say(HINT), 7000); }
+const VERR = {'not-allowed': 'Allow microphone access for DeskHub', 'no-speech': "Didn't hear anything", 'network': 'Voice needs Wi-Fi on the phone', 'no-recognizer': 'Install or update the Google app'};
 function heard(text) {
   voice.classList.remove('listening');
   const reply = handleCommand(text);
-  say('<b>' + reply + '</b> · “' + text.replace(/</g, '&lt;') + '”'); settle();
+  if (reply) { say('<b>' + reply + '</b> · “' + esc(text) + '”'); settle(); }
 }
-function voiceError(code) { voice.classList.remove('listening'); say(VOICE_ERRORS[code] || 'Voice error'); settle(); }
+function voiceError(c) { voice.classList.remove('listening'); say(VERR[c] || 'Voice error'); settle(); }
 function listening() { voice.classList.add('listening'); say('Listening…'); clearTimeout(idleT); }
-
 if (NATIVE) {
-  window.onNativeSpeech = heard;
-  window.onNativeSpeechError = voiceError;
-  window.onNativeSpeechState = st => st === 'listening' ? listening() : (voice.classList.remove('listening'), say('…'));
-  voice.onclick = () => { unlockAudio(); buzz(15); NATIVE.listen(); };
+  window.onNativeSpeech = heard; window.onNativeSpeechError = voiceError;
+  window.onNativeSpeechState = s => s === 'listening' ? listening() : (voice.classList.remove('listening'), say('…'));
+  voice.onclick = () => { unlockAudio(); buzz(12); NATIVE.listen(); };
 } else {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) voice.onclick = () => { say('Voice works in the DeskHub app'); settle(); };
   else {
-    const rec = new SR();
-    rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
-    rec.onstart = listening;
-    rec.onend = () => voice.classList.remove('listening');
-    rec.onerror = e => voiceError(e.error);
-    rec.onresult = e => heard(e.results[0][0].transcript);
+    const rec = new SR(); rec.lang = 'en-US'; rec.interimResults = false;
+    rec.onstart = listening; rec.onend = () => voice.classList.remove('listening');
+    rec.onerror = e => voiceError(e.error); rec.onresult = e => heard(e.results[0][0].transcript);
     voice.onclick = () => { unlockAudio(); try { rec.start(); } catch (e) { rec.stop(); } };
   }
 }

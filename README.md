@@ -24,6 +24,8 @@ Phone app only: [DeskHub.apk](https://github.com/ninjaivan2012-gif/deskhub/relea
 - "Set a timer for 10 minutes" · "timer 1 hour 30 minutes" · "cancel timers"
 - "Goodnight": shuts down in 60 s (tap **Cancel** to stop it) and dims the screen
 - "Shut down the PC" · "restart" · "cancel shutdown" · "lock" · "sleep"
+- "Play <song or artist>": searches YouTube Music and plays it in Pulse
+- "Open music": opens Pulse on the PC
 - "Pause" · "play" · "next" · "previous" · "volume up/down" · "mute"
 
 Starting with "Jarvis …" works too.

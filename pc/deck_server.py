@@ -21,6 +21,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import urllib.request
 from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
@@ -108,6 +109,95 @@ def do_action(name, args):
     return True
 
 
+
+# ---------- Music: Pulse (YouTube Music desktop app) ----------
+PULSE = "http://127.0.0.1:8766"
+PULSE_EXE = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Pulse" / "Pulse.exe"
+PULSE_CMDS = {"playpause": "play_pause", "next": "next", "prev": "prev"}
+
+
+def pulse(path, data=None, timeout=6):
+    body = json.dumps(data if data is not None else {}).encode()
+    req = urllib.request.Request(PULSE + path, data=body,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def pulse_up():
+    try:
+        pulse("/np", timeout=1)
+        return True
+    except Exception:
+        return False
+
+
+def pulse_process_running():
+    if not IS_WIN:
+        return False
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Pulse.exe", "/NH"],
+                         capture_output=True, text=True,
+                         creationflags=subprocess.CREATE_NO_WINDOW).stdout
+    return "Pulse.exe" in out
+
+
+def ensure_pulse(wait=25):
+    """Make sure Pulse is running with its remote on. Returns (ok, message)."""
+    if pulse_up():
+        return True, ""
+    if not PULSE_EXE.exists():
+        return False, "Pulse isn't installed"
+    if pulse_process_running():
+        return False, "Quit and reopen Pulse once to finish its update"
+    subprocess.Popen([str(PULSE_EXE)], cwd=str(PULSE_EXE.parent))
+    for _ in range(wait * 2):
+        time.sleep(0.5)
+        if pulse_up():
+            time.sleep(2.5)  # let YouTube Music finish loading
+            return True, ""
+    return False, "Pulse didn't start"
+
+
+def music_action(name, args):
+    if name == "np":
+        try:
+            return {"running": True, **pulse("/np", timeout=2)}
+        except Exception:
+            return {"running": False, "installed": PULSE_EXE.exists()}
+    if name == "cmd":
+        cmd = args.get("name")
+        if pulse_up():
+            pulse("/cmd", {"name": cmd, "arg": args.get("arg")})
+        elif cmd in PULSE_CMDS:  # no Pulse: fall back to Windows media keys
+            press_key(MEDIA_KEYS[PULSE_CMDS[cmd]])
+        return {"ok": True}
+    if name == "hide":
+        if pulse_up():
+            pulse("/hide")
+        return {"ok": True}
+
+    ok, msg = ensure_pulse()
+    if not ok:
+        return {"ok": False, "error": msg}
+    if name == "open":
+        pulse("/show")
+        return {"ok": True}
+    if name == "search":
+        last = None
+        for _ in range(4):  # page may still be loading right after launch
+            try:
+                return {"ok": True, **pulse("/search", {"q": args.get("q", "")}, timeout=15)}
+            except Exception as e:
+                last = e
+                time.sleep(2)
+        return {"ok": False, "error": "Search failed: " + str(last)[:80]}
+    if name == "play":
+        pulse("/play", {"videoId": args.get("videoId", "")})
+        if args.get("show"):
+            pulse("/show")
+        return {"ok": True}
+    return None
+
 # ---------- USB link: keep `adb reverse` alive ----------
 def find_adb():
     for p in (shutil.which("adb"), HERE / "platform-tools" / "adb.exe"):
@@ -173,6 +263,8 @@ class Handler(BaseHTTPRequestHandler):
                               "text/html; charset=utf-8")
         if not self._authed():
             return self._send(403, {"error": "bad key"})
+        if path == "/api/music/np":
+            return self._send(200, music_action("np", {}))
         if path == "/api/state":
             at = STATE["shutdown_at"]
             if at and at < time.time() - 5:
@@ -194,6 +286,12 @@ class Handler(BaseHTTPRequestHandler):
             args = json.loads(self.rfile.read(length) or b"{}")
         except json.JSONDecodeError:
             args = {}
+        if path.startswith("/api/music/"):
+            try:
+                out = music_action(path[len("/api/music/"):], args)
+            except Exception as e:
+                out = {"ok": False, "error": str(e)[:120]}
+            return self._send(200 if out is not None else 404, out or {"error": "not found"})
         ok = do_action(path[5:], args)
         self._send(200 if ok else 404, {"ok": ok})
 
