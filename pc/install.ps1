@@ -162,6 +162,7 @@ if (-not $serial) {
     if ($out -match 'Success') {
         Ok 'App installed'
         & $Adb -s $serial shell pm grant $Pkg android.permission.RECORD_AUDIO 2>&1 | Out-Null
+        & $Adb -s $serial shell pm grant $Pkg android.permission.CAMERA 2>&1 | Out-Null
         # Keep the phone screen on while it's charging (USB / AC / wireless)
         & $Adb -s $serial shell settings put global stay_on_while_plugged_in 7 2>&1 | Out-Null
         & $Adb -s $serial reverse "tcp:$Port" "tcp:$Port" 2>&1 | Out-Null

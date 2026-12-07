@@ -10,6 +10,7 @@ Usage:
     python deck_server.py --lan    # also allow Wi-Fi access (requires a key)
 """
 import argparse
+import re
 import ctypes
 import json
 import os
@@ -83,6 +84,24 @@ def lock_pc():
         ctypes.windll.user32.LockWorkStation()
     else:
         print("[dry-run] lock")
+
+
+class _LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+
+def idle_seconds():
+    """Seconds since the last keyboard/mouse input on this PC (None if unknown)."""
+    if not IS_WIN:
+        return None
+    try:
+        lii = _LASTINPUTINFO()
+        lii.cbSize = ctypes.sizeof(lii)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+            return None
+        return max(0, (ctypes.windll.kernel32.GetTickCount() - lii.dwTime) & 0xFFFFFFFF) / 1000.0
+    except Exception:
+        return None
 
 
 MEDIA_KEYS = {
@@ -256,6 +275,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _wled(self, wpath, args, method):
+        ip = parse_qs(urlparse(self.path).query).get("ip", [""])[0]
+        if not re.fullmatch(r"(10|172|192)\.[0-9.]{3,11}", ip or ""):
+            return self._send(400, {"error": "bad ip"})
+        body = json.dumps(args).encode() if args is not None else None
+        req = urllib.request.Request(f"http://{ip}{wpath}", data=body, method=method,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return self._send(200, r.read())
+        except Exception as e:
+            return self._send(502, {"error": str(e)[:100]})
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
@@ -263,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
                               "text/html; charset=utf-8")
         if not self._authed():
             return self._send(403, {"error": "bad key"})
+        if path.startswith("/api/wled/"):
+            return self._wled(path[len("/api/wled"):], None, "GET")
         if path == "/api/music/np":
             return self._send(200, music_action("np", {}))
         if path == "/api/state":
@@ -272,6 +306,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {
                 "shutdown_in": max(0, round(at - time.time())) if STATE["shutdown_at"] else None,
                 "shutdown_kind": STATE["shutdown_kind"],
+                "idle": idle_seconds(),
             })
         self._send(404, {"error": "not found"})
 
@@ -286,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
             args = json.loads(self.rfile.read(length) or b"{}")
         except json.JSONDecodeError:
             args = {}
+        if path.startswith("/api/wled/"):
+            return self._wled(path[len("/api/wled"):], args, "POST")
         if path.startswith("/api/music/"):
             try:
                 out = music_action(path[len("/api/music/"):], args)
